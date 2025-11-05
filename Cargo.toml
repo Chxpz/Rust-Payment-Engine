@@ -1,0 +1,22 @@
+[package]
+name = "payment_engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+csv = "1"
+serde = { version = "1", features = ["derive"] }
+rust_decimal = { version = "1", features = ["serde"] }
+thiserror = "1"
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+proptest = "1"
+criterion = "0.5"
+serde_json = "1"
+
+[[bench]]
+name = "cli_bench"
+harness = false

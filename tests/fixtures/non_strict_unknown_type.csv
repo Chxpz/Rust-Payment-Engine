@@ -1,0 +1,3 @@
+type, client, tx, amount
+unknown, 1, 1, 1.0
+deposit, 2, 2, 1.0000
