@@ -30,10 +30,7 @@ fn golden_small() {
     let expected = fs::read_to_string("examples/sample_output.csv").expect("read expected");
 
     let mut cmd = Command::new(assert_cmd::cargo::cargo_bin!("payment_engine"));
-    let assert = cmd
-        .arg(input)
-        .assert()
-        .success();
+    let assert = cmd.arg(input).assert().success();
 
     let output = String::from_utf8(assert.get_output().stdout.clone()).expect("utf8 stdout");
 

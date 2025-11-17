@@ -17,11 +17,11 @@ impl Engine {
         }
     }
 
-
     fn get_or_create_account(&mut self, client_id: u16) -> &mut Account {
-        self.accounts
-            .entry(client_id)
-            .or_insert_with(|| Account { client_id, ..Account::default() })
+        self.accounts.entry(client_id).or_insert_with(|| Account {
+            client_id,
+            ..Account::default()
+        })
     }
 
     pub fn accounts(&self) -> impl Iterator<Item = &Account> {
@@ -31,76 +31,112 @@ impl Engine {
     pub fn apply(&mut self, evt: Event) {
         match evt {
             Event::Deposit { client, tx, amount } => {
-                if amount <= Decimal::ZERO { return; }
+                if amount <= Decimal::ZERO {
+                    return;
+                }
                 // If a duplicate tx id appears, ignore per spec assumptions (tx ids are unique)
-                if self.tx_index.contains_key(&tx) { return; }
+                if self.tx_index.contains_key(&tx) {
+                    return;
+                }
                 let account = self.get_or_create_account(client);
-                if account.locked { return; }
+                if account.locked {
+                    return;
+                }
                 account.available += amount;
                 account.total += amount;
                 self.tx_index.insert(
                     tx,
-                    TxRecord { client_id: client, amount, kind: TxKind::Deposit, disputed: false },
+                    TxRecord {
+                        client_id: client,
+                        amount,
+                        kind: TxKind::Deposit,
+                        disputed: false,
+                    },
                 );
-                
             }
             Event::Withdrawal { client, tx, amount } => {
                 let _ = tx; // tx is part of external schema; kept for traceability
-                if amount <= Decimal::ZERO { return; }
+                if amount <= Decimal::ZERO {
+                    return;
+                }
                 let account = self.get_or_create_account(client);
-                if account.locked { return; }
+                if account.locked {
+                    return;
+                }
                 if account.available >= amount {
                     account.available -= amount;
                     account.total -= amount;
                 } else {
                     // Insufficient funds: withdrawal fails with no state change
                 }
-                
             }
             Event::Dispute { client, tx } => {
-                let Some(record_ro) = self.tx_index.get(&tx) else { return };
-                if record_ro.client_id != client { return; }
-                if !matches!(record_ro.kind, TxKind::Deposit) { return; }
-                if record_ro.disputed { return; }
+                let Some(record_ro) = self.tx_index.get(&tx) else {
+                    return;
+                };
+                if record_ro.client_id != client {
+                    return;
+                }
+                if !matches!(record_ro.kind, TxKind::Deposit) {
+                    return;
+                }
+                if record_ro.disputed {
+                    return;
+                }
                 let amount = record_ro.amount;
                 let account = self.get_or_create_account(client);
-                if account.locked { return }
+                if account.locked {
+                    return;
+                }
                 // Per spec, move amount from available to held; allow available to go negative
                 account.available -= amount;
                 account.held += amount;
                 if let Some(record) = self.tx_index.get_mut(&tx) {
                     record.disputed = true;
                 }
-                
             }
             Event::Resolve { client, tx } => {
-                let Some(record_ro) = self.tx_index.get(&tx) else { return };
-                if record_ro.client_id != client { return }
-                if !record_ro.disputed { return }
+                let Some(record_ro) = self.tx_index.get(&tx) else {
+                    return;
+                };
+                if record_ro.client_id != client {
+                    return;
+                }
+                if !record_ro.disputed {
+                    return;
+                }
                 let amount = record_ro.amount;
                 let account = self.get_or_create_account(client);
-                if account.locked { return }
+                if account.locked {
+                    return;
+                }
                 account.held -= amount;
                 account.available += amount;
                 if let Some(record) = self.tx_index.get_mut(&tx) {
                     record.disputed = false;
                 }
-                
             }
             Event::Chargeback { client, tx } => {
-                let Some(record_ro) = self.tx_index.get(&tx) else { return };
-                if record_ro.client_id != client { return }
-                if !record_ro.disputed { return }
+                let Some(record_ro) = self.tx_index.get(&tx) else {
+                    return;
+                };
+                if record_ro.client_id != client {
+                    return;
+                }
+                if !record_ro.disputed {
+                    return;
+                }
                 let amount = record_ro.amount;
                 let account = self.get_or_create_account(client);
-                if account.locked { return }
+                if account.locked {
+                    return;
+                }
                 account.held -= amount;
                 account.total -= amount;
                 account.locked = true;
                 if let Some(record) = self.tx_index.get_mut(&tx) {
                     record.disputed = false;
                 }
-                
             }
         }
     }
@@ -135,10 +171,12 @@ pub enum Event {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
     use proptest::prelude::*;
+    use std::str::FromStr;
 
-    fn dec(s: &str) -> Decimal { Decimal::from_str(s).unwrap() }
+    fn dec(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
 
     fn get_account<'a>(e: &'a Engine, id: u16) -> &'a Account {
         e.accounts().find(|a| a.client_id == id).unwrap()
@@ -147,8 +185,16 @@ mod tests {
     #[test]
     fn deposit_and_withdrawal_ok() {
         let mut eng = Engine::new(8, 8);
-        eng.apply(Event::Deposit { client: 1, tx: 1, amount: dec("1.0000") });
-        eng.apply(Event::Withdrawal { client: 1, tx: 2, amount: dec("0.5000") });
+        eng.apply(Event::Deposit {
+            client: 1,
+            tx: 1,
+            amount: dec("1.0000"),
+        });
+        eng.apply(Event::Withdrawal {
+            client: 1,
+            tx: 2,
+            amount: dec("0.5000"),
+        });
         let a = get_account(&eng, 1);
         assert_eq!(a.available, dec("0.5000"));
         assert_eq!(a.held, dec("0"));
@@ -159,9 +205,17 @@ mod tests {
     #[test]
     fn withdrawal_insufficient_funds_rejected() {
         let mut eng = Engine::new(8, 8);
-        eng.apply(Event::Deposit { client: 1, tx: 1, amount: dec("0.4000") });
+        eng.apply(Event::Deposit {
+            client: 1,
+            tx: 1,
+            amount: dec("0.4000"),
+        });
         // Fails silently per spec; no state change
-        eng.apply(Event::Withdrawal { client: 1, tx: 2, amount: dec("0.5000") });
+        eng.apply(Event::Withdrawal {
+            client: 1,
+            tx: 2,
+            amount: dec("0.5000"),
+        });
         let a = get_account(&eng, 1);
         assert_eq!(a.available, dec("0.4000"));
         assert_eq!(a.total, dec("0.4000"));
@@ -170,7 +224,11 @@ mod tests {
     #[test]
     fn dispute_and_resolve_round_trip() {
         let mut eng = Engine::new(8, 8);
-        eng.apply(Event::Deposit { client: 1, tx: 10, amount: dec("2.0000") });
+        eng.apply(Event::Deposit {
+            client: 1,
+            tx: 10,
+            amount: dec("2.0000"),
+        });
         eng.apply(Event::Dispute { client: 1, tx: 10 });
         {
             let a = get_account(&eng, 1);
@@ -188,7 +246,11 @@ mod tests {
     #[test]
     fn chargeback_locks_and_removes_funds() {
         let mut eng = Engine::new(8, 8);
-        eng.apply(Event::Deposit { client: 1, tx: 100, amount: dec("1.5000") });
+        eng.apply(Event::Deposit {
+            client: 1,
+            tx: 100,
+            amount: dec("1.5000"),
+        });
         eng.apply(Event::Dispute { client: 1, tx: 100 });
         eng.apply(Event::Chargeback { client: 1, tx: 100 });
         let a = get_account(&eng, 1);

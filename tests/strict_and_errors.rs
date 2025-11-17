@@ -11,10 +11,7 @@ fn non_strict_unknown_type_is_ignored() {
     fs::write(input_path, csv).unwrap();
 
     let mut cmd = Command::new(assert_cmd::cargo::cargo_bin!("payment_engine"));
-    let assert = cmd
-        .arg(input_path)
-        .assert()
-        .success();
+    let assert = cmd.arg(input_path).assert().success();
 
     let out = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
     assert!(out.starts_with("client,available,held,total,locked"));
@@ -29,10 +26,5 @@ fn strict_missing_amount_fails() {
     fs::write(input_path, csv).unwrap();
 
     let mut cmd = Command::new(assert_cmd::cargo::cargo_bin!("payment_engine"));
-    cmd.arg("--strict")
-        .arg(input_path)
-        .assert()
-        .failure();
+    cmd.arg("--strict").arg(input_path).assert().failure();
 }
-
-

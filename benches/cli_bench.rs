@@ -1,4 +1,4 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
 
 fn bench_cli_sample_input(c: &mut Criterion) {
     let bin = assert_cmd::cargo::cargo_bin!("payment_engine");
@@ -16,5 +16,3 @@ fn bench_cli_sample_input(c: &mut Criterion) {
 
 criterion_group!(benches, bench_cli_sample_input);
 criterion_main!(benches);
-
-
